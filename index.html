@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Inventory Asset - IDMNC</title>
+  <title>Inventory Manager</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     :root {
@@ -28,10 +28,7 @@
       padding: 16px;
     }
 
-    .container {
-      max-width: 520px;
-      margin: 0 auto;
-    }
+    .container { max-width: 520px; margin: 0 auto; }
 
     .locked-box {
       max-width: 420px;
@@ -44,15 +41,40 @@
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
     }
 
-    .header {
-      text-align: center;
-      margin-bottom: 18px;
-    }
-
+    .header { text-align: center; margin-bottom: 14px; }
     .header h1 { margin: 0; font-size: 22px; }
     .header p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 
-    .search-card, .result-card {
+    /* Navigation Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #e2e8f0;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .card {
       background: var(--card);
       border-radius: 14px;
       padding: 18px;
@@ -63,16 +85,30 @@
 
     .input-group { display: flex; gap: 8px; }
 
-    input[type="text"] {
-      flex: 1;
+    input[type="text"], select {
+      width: 100%;
       padding: 11px 14px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-size: 15px;
-      text-transform: uppercase;
+      background: #fff;
     }
 
-    button {
+    #snInput { text-transform: uppercase; }
+
+    .form-field {
+      margin-bottom: 13px;
+    }
+
+    .form-field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+
+    button.action-btn {
       padding: 11px 16px;
       border: none;
       border-radius: 8px;
@@ -87,6 +123,7 @@
 
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
+    .btn-full { width: 100%; padding: 13px; font-size: 15px; margin-top: 6px; }
 
     .scan-row {
       display: grid;
@@ -127,20 +164,8 @@
     }
 
     .detail-row:last-of-type { border-bottom: none; }
-
-    .detail-label {
-      font-size: 13px;
-      color: var(--muted);
-      font-weight: 600;
-      min-width: 110px;
-    }
-
-    .detail-value {
-      font-size: 14px;
-      font-weight: 600;
-      text-align: right;
-      word-break: break-word;
-    }
+    .detail-label { font-size: 13px; color: var(--muted); font-weight: 600; min-width: 110px; }
+    .detail-value { font-size: 14px; font-weight: 600; text-align: right; word-break: break-word; }
 
     .action-buttons {
       display: grid;
@@ -154,6 +179,7 @@
 
     .status-msg { text-align: center; padding: 20px; color: var(--muted); font-size: 14px; }
     .error-msg { color: #dc2626; font-weight: 600; }
+    .success-msg { color: var(--success); font-weight: 600; }
 
     .toast {
       position: fixed;
@@ -168,6 +194,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s;
+      z-index: 99;
     }
 
     .toast.show { opacity: 1; }
@@ -181,50 +208,75 @@
 
   <div class="container" id="mainApp" style="display:none;">
     <div class="header">
-      <h1>Inventory Asset - IDMNC</h1>
-      <p>Scan QR code or enter Serial Number to view details</p>
+      <h1>Inventory Manager</h1>
+      <p>Scan QR codes, view details, or add new items</p>
     </div>
 
-    <div class="search-card">
-      <div class="input-group">
-        <input type="text" id="snInput" placeholder="e.g. GRO-PHO-001" />
-        <button class="btn-primary" onclick="searchItem()">Search</button>
-      </div>
-
-      <div class="scan-row">
-        <button class="btn-scan" id="scanToggleBtn" onclick="toggleScanner()">📷 Live Camera</button>
-        <button class="btn-photo" onclick="document.getElementById('qrFileInput').click()">🖼️ Scan Photo</button>
-      </div>
-
-      <input type="file" id="qrFileInput" accept="image/*" style="display:none;" onchange="scanFromFile(event)" />
-      <div id="reader"></div>
-      <div id="file-reader" style="display:none;"></div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabLookupBtn" onclick="switchTab('lookup')">🔍 Scan / View</button>
+      <button class="tab-btn" id="tabAddBtn" onclick="switchTab('add')">➕ Add New Item</button>
     </div>
 
-    <div class="result-card" id="resultCard">
-      <div class="status-msg" id="statusMsg">Enter or scan a Serial Number above.</div>
-      <div id="detailsContainer" style="display:none;">
-        <div class="sn-badge" id="badgeSn"></div>
-        <div id="rowsList"></div>
-        <div class="action-buttons">
-          <button class="btn-copy" onclick="copyDetails()">📋 Copy Details</button>
-          <button class="btn-share" onclick="shareDetails()">📤 Share</button>
+    <!-- TAB 1: SCAN & VIEW -->
+    <div id="lookupSection">
+      <div class="card">
+        <div class="input-group">
+          <input type="text" id="snInput" placeholder="e.g. GRO-PHO-001" />
+          <button class="action-btn btn-primary" onclick="searchItem()">Search</button>
+        </div>
+
+        <div class="scan-row">
+          <button class="action-btn btn-scan" id="scanToggleBtn" onclick="toggleScanner()">📷 Live Camera</button>
+          <button class="action-btn btn-photo" onclick="document.getElementById('qrFileInput').click()">🖼️ Scan Photo</button>
+        </div>
+
+        <input type="file" id="qrFileInput" accept="image/*" style="display:none;" onchange="scanFromFile(event)" />
+        <div id="reader"></div>
+        <div id="file-reader" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <div class="status-msg" id="statusMsg">Enter or scan a Serial Number above.</div>
+        <div id="detailsContainer" style="display:none;">
+          <div class="sn-badge" id="badgeSn"></div>
+          <div id="rowsList"></div>
+          <div class="action-buttons">
+            <button class="action-btn btn-copy" onclick="copyDetails()">📋 Copy Details</button>
+            <button class="action-btn btn-share" onclick="shareDetails()">📤 Share</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ADD NEW ITEM -->
+    <div id="addSection" style="display:none;">
+      <div class="card">
+        <div id="schemaLoaderMsg" class="status-msg">Loading sheet columns...</div>
+        <div id="addFormContainer" style="display:none;">
+          <div class="form-field">
+            <label for="sheetSelect">Select Sheet Tab</label>
+            <select id="sheetSelect" onchange="renderDynamicInputs()"></select>
+          </div>
+          <div id="dynamicFields"></div>
+          <button class="action-btn btn-primary btn-full" id="saveItemBtn" onclick="submitNewItem()">💾 Save to Google Sheet</button>
+          <div id="addStatusMsg" style="margin-top:12px; text-align:center; font-size:14px;"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="toast" id="toast">Copied to clipboard!</div>
+  <div class="toast" id="toast">Done!</div>
 
   <script>
     // ඔයාගේ Apps Script Web App URL එක මෙතනට දාන්න
-    const API_URL = "https://script.google.com/macros/s/AKfycbyTSiah2uFX9CPOP8FnwuVz8ttG3P4Q2CHP0BqOYRXGVJcRnOq2FUEBVkNgHfQcTkrcUQ/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbwzrJGw_A1fJAFqlINNwLnTN4N0Rkn7qztf-FII0Fq4JsMSv21ctnf8zqtmfNz9q0wC_w/exec";
 
     let accessKey = "";
     let currentFormattedText = "";
     let currentShareUrl = "";
     let html5QrCode = null;
     let isScanning = false;
+    let sheetSchemas = [];
 
     window.onload = function () {
       const params = new URLSearchParams(window.location.search);
@@ -243,6 +295,138 @@
         searchItem();
       }
     };
+
+    function switchTab(tab) {
+      const lookupSection = document.getElementById("lookupSection");
+      const addSection = document.getElementById("addSection");
+      const tabLookupBtn = document.getElementById("tabLookupBtn");
+      const tabAddBtn = document.getElementById("tabAddBtn");
+
+      if (tab === "lookup") {
+        lookupSection.style.display = "block";
+        addSection.style.display = "none";
+        tabLookupBtn.classList.add("active");
+        tabAddBtn.classList.remove("active");
+      } else {
+        lookupSection.style.display = "none";
+        addSection.style.display = "block";
+        tabLookupBtn.classList.remove("active");
+        tabAddBtn.classList.add("active");
+        if (sheetSchemas.length === 0) {
+          loadSheetSchemas();
+        }
+      }
+    }
+
+    async function loadSheetSchemas() {
+      const loaderMsg = document.getElementById("schemaLoaderMsg");
+      const formContainer = document.getElementById("addFormContainer");
+      loaderMsg.style.display = "block";
+      loaderMsg.textContent = "Loading sheet columns...";
+      formContainer.style.display = "none";
+
+      try {
+        const url = `${API_URL}?k=${encodeURIComponent(accessKey)}&action=schema`;
+        const response = await fetch(url);
+        const res = await response.json();
+
+        if (res.unauthorized) {
+          document.getElementById("mainApp").style.display = "none";
+          document.getElementById("lockedScreen").style.display = "block";
+          return;
+        }
+
+        if (!res.success || !res.schemas || res.schemas.length === 0) {
+          loaderMsg.className = "status-msg error-msg";
+          loaderMsg.textContent = "Could not load columns from Google Sheet.";
+          return;
+        }
+
+        sheetSchemas = res.schemas;
+        const sheetSelect = document.getElementById("sheetSelect");
+        sheetSelect.innerHTML = "";
+
+        sheetSchemas.forEach((s, idx) => {
+          const opt = document.createElement("option");
+          opt.value = idx;
+          opt.textContent = s.sheetName;
+          sheetSelect.appendChild(opt);
+        });
+
+        loaderMsg.style.display = "none";
+        formContainer.style.display = "block";
+        renderDynamicInputs();
+      } catch (err) {
+        loaderMsg.className = "status-msg error-msg";
+        loaderMsg.textContent = "Error loading sheet: " + err.message;
+      }
+    }
+
+    function renderDynamicInputs() {
+      const idx = parseInt(document.getElementById("sheetSelect").value, 10) || 0;
+      const schema = sheetSchemas[idx];
+      const container = document.getElementById("dynamicFields");
+      container.innerHTML = "";
+
+      if (!schema) return;
+
+      schema.headers.forEach((header) => {
+        const div = document.createElement("div");
+        div.className = "form-field";
+        div.innerHTML = `
+          <label>${escapeHtml(header)}</label>
+          <input type="text" data-header="${escapeHtml(header)}" placeholder="Enter ${escapeHtml(header)}" />
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function submitNewItem() {
+      const idx = parseInt(document.getElementById("sheetSelect").value, 10) || 0;
+      const schema = sheetSchemas[idx];
+      if (!schema) return;
+
+      const inputs = document.querySelectorAll("#dynamicFields input");
+      const values = {};
+      inputs.forEach((inp) => {
+        values[inp.getAttribute("data-header")] = inp.value.trim();
+      });
+
+      const btn = document.getElementById("saveItemBtn");
+      const addStatusMsg = document.getElementById("addStatusMsg");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      addStatusMsg.textContent = "";
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            k: accessKey,
+            sheetName: schema.sheetName,
+            values: values
+          })
+        });
+        const res = await response.json();
+
+        if (res.success) {
+          addStatusMsg.className = "success-msg";
+          addStatusMsg.textContent = "✅ " + res.message;
+          inputs.forEach((inp) => (inp.value = ""));
+          showToast("Saved to Google Sheet!");
+        } else {
+          addStatusMsg.className = "error-msg";
+          addStatusMsg.textContent = "❌ " + (res.message || "Failed to save.");
+        }
+      } catch (err) {
+        addStatusMsg.className = "error-msg";
+        addStatusMsg.textContent = "❌ Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Save to Google Sheet";
+      }
+    }
 
     document.getElementById("snInput").addEventListener("keypress", function (e) {
       if (e.key === "Enter") searchItem();
